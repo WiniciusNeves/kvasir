@@ -21,6 +21,8 @@
 
 **Impacto:** Quando houver uma API (Gemini/Groq gratuitos ou uma chave pessoal), basta trocar `src/ai/`. Os módulos não mudam.
 
+> **Substituída como padrão em 2026-11-25:** quando o Claude Code está instalado, o Claude entra por ele (CLI, com o login da assinatura), sem copiar e colar. O clipboard continua como opção para quem só tem o Claude do site. Ver "AI Router v3" no fim do arquivo.
+
 ---
 
 ## Executor local: Ollama
@@ -400,3 +402,27 @@ Modelo local copia o que vê, positivo ou negativo. O validador (deepseek-r1 ref
 **Decisão:** (2026-11-17) O `kvasir review` manda as linhas adicionadas ao modelo em blocos de 6 (cada bloco numera L1…L6) em vez do diff inteiro num prompt só. Continua no qwen2.5-coder.
 
 **Por quê:** Medido com 9 bugs plantados (chave no código, laço `<=`, divisão por zero, `customer` opcional, `await` esquecido, `console.log` com a chave, condição invertida, `any`, função sem tipo de retorno), 3 rodadas cada: o diff inteiro achou 2-3; em blocos de 6, 5-6 em toda rodada, em poucos segundos. Com 4 linhas vieram mais avisos falsos, com 10 alguns bugs sumiram. Os falsos (2-3, "sem tipo de retorno" em função que tem) somem depois do primeiro "ignorado". O deepseek-r1 como revisor achou 5, 4 e 0 em 3 rodadas: na última gastou os 6000 tokens pensando e não respondeu. Ainda passam `await` esquecido, condição invertida e o `customer` opcional. É técnica de prompt (menos linhas por pergunta), não regra sobre o modelo.
+
+---
+
+## AI Router v3: chefe, equipe e juiz, sem API obrigatória
+
+**Decisão:** (2026-11-25, aprovado, ainda não implementado; roadmap bloco 5) A demanda é escrita uma vez: a tarefa `plan` divide, cada subtarefa vai pela tabela `ai.routes` do `config.json` (fallback em cadeia) e um juiz (`ai.judge`, o fornecedor mais forte disponível) valida antes de você aprovar. Fornecedores: Ollama (obrigatório e suficiente), Gemini CLI (login Google), Groq (chave opcional), Claude Code (assinatura, `--model` haiku/sonnet/opus) e Gemini API por chave. O Claude Code entra pelo CLI: continua sem SDK da Anthropic e sem chave de API. Os CLIs rodam numa pasta temporária vazia, sem ferramentas, com o prompt pelo stdin. Tudo que não é Ollama pede o consentimento de nuvem, e as tarefas com `CLOUD_MAP = []` nunca usam fornecedor externo, nem como juiz. Sem tabela, o comportamento é o de hoje (local primeiro); com tabela, a ordem dela vale, e o desempenho medido só reordena fornecedores vizinhos do mesmo tipo. O juiz recebe o resultado e um resumo do pedido, não o material bruto.
+
+**Por quê:** Gemini CLI e Claude Code dão modelos fortes sem chave paga, usando contas que o desenvolvedor já tem; "sem API obrigatória" continua valendo, e o Kvasir segue funcionando só com o Ollama para quem não tem nada disso. Agentes de linha de comando sem isolamento poderiam ler ou mexer no projeto da empresa, por isso a pasta vazia e as ferramentas desligadas (sem isso, o fornecedor fica de fora). O prompt vai pelo stdin porque o `cmd /c` do Windows corta a linha em ~8 mil caracteres. O juiz só com o resultado gasta menos cota e expõe menos código. O custo no `stats` é mostrado como é de verdade, e a economia usa uma tabela de preço editável, porque preço muda.
+
+---
+
+## `ollama launch claude` fica fora do Kvasir
+
+**Decisão:** (2026-11-25) O Kvasir não usa o `ollama launch claude` (o Claude Code rodando em cima de um modelo do Ollama).
+
+**Por quê:** Com as ferramentas desligadas, como o Kvasir exige, seria o mesmo modelo do Ollama chamado direto, só mais lento para abrir. Serve para uso manual no terminal, fora do Kvasir.
+
+---
+
+## Fine-tuning com os exemplos fica para o fim
+
+**Decisão:** (2026-11-25) Treinar um modelo local com `~/.kvasir/examples/` fica para o fim do roadmap (bloco 9), só quando houver dado suficiente.
+
+**Por quê:** Com poucos exemplos, o treino decora em vez de aprender o gosto. Antes disso, modelos maiores (a GPU de 12 GB roda um 14b inteiro) + os exemplos no prompt (já existe e é medido no `stats`) dão o ganho sem o custo de treinar.
