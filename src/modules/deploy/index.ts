@@ -7,6 +7,7 @@ import type { DeployPackageJson } from './detect';
 import { runEasUpdate } from './update';
 import { runEasBuild, runEasDownload, runEasSubmit } from './build';
 import { runPreflight } from './preflight';
+import { runNpmDeploy, runVercelDeploy, runWebBuild } from './web';
 import type { DeployCli, DeployPreflight } from './preflight';
 
 const ACTION_LABELS: Record<DeployAction, string> = {
@@ -69,21 +70,30 @@ export async function runDeploy(): Promise<void> {
   const blockedByLogin = preflight.actions.some((status) => status.missing.some((item) => item.startsWith('login')) && !status.missing.some((item) => item.endsWith('CLI')));
   if (blockedByLogin) console.log(`\nO login é com você: rode "${target === 'expo' ? 'eas login' : 'vercel login'}" no terminal e depois o kvasir deploy de novo.`);
 
-  if (target === 'web') {
-    console.log('\n(A publicação web chega na próxima parte do kvasir deploy: por enquanto ele só confere se o projeto está pronto.)');
-    return;
-  }
-  await runExpoAction(preflight, pkg);
+  if (target === 'web') await runWebAction(preflight, pkg);
+  else await runExpoAction(preflight, pkg);
 }
 
-async function runExpoAction(preflight: DeployPreflight, pkg: DeployPackageJson | null): Promise<void> {
+async function pickReadyAction(preflight: DeployPreflight): Promise<DeployAction | 'exit'> {
   const ready = preflight.actions.filter((status) => status.ready).map((status) => status.action);
-  if (ready.length === 0 || !preflight.eas) return;
-
-  const choice = await select<DeployAction | 'exit'>('\nO que fazer?', [
+  if (ready.length === 0) return 'exit';
+  return select<DeployAction | 'exit'>('\nO que fazer?', [
     ...ready.map((action) => ({ name: ACTION_LABELS[action], value: action })),
     { name: 'Nada agora', value: 'exit' },
   ]);
+}
+
+async function runWebAction(preflight: DeployPreflight, pkg: DeployPackageJson | null): Promise<void> {
+  const choice = await pickReadyAction(preflight);
+  const canBuild = preflight.actions.some((status) => status.action === 'web-build' && status.ready);
+  if (choice === 'web-build') await runWebBuild(pkg);
+  else if (choice === 'vercel') await runVercelDeploy(pkg, canBuild);
+  else if (choice === 'npm-deploy') await runNpmDeploy(pkg);
+}
+
+async function runExpoAction(preflight: DeployPreflight, pkg: DeployPackageJson | null): Promise<void> {
+  if (!preflight.eas) return;
+  const choice = await pickReadyAction(preflight);
   if (choice === 'eas-update') await runEasUpdate(preflight.eas, pkg);
   else if (choice === 'eas-build') await runEasBuild(preflight.eas);
   else if (choice === 'eas-download') await runEasDownload();

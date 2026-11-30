@@ -293,7 +293,7 @@ Pré-requisitos encadeados: `loadContext()` (`modules/init/ensure.ts`) oferece o
 - `remove <nome>`: personalizada → apaga; embutida → apaga só a cópia local (volta à versão embutida).
 
 ### `kvasir deploy`
-Partes 1 e 2 de 3 (preparação e Expo; web na parte 3). A preparação é sem IA.
+Preparação, Expo e web. Só a mensagem do update OTA usa IA.
 1. `detectDeployTarget` (`deploy/detect.ts`): `expo` nas dependências → Expo; um framework web (Next, Vite, CRA, Angular, Nuxt, SvelteKit, Astro, Gatsby, Remix) ou os scripts `build`/`deploy` → web; senão diz o que falta e para.
 2. `runPreflight` (`deploy/preflight.ts`) devolve as checagens (`CheckResult`, impressas com `printCheckSection` do `doctor`) e o estado de cada ação (`DeployActionStatus`: pronta ou o que falta). Expo: `checkEas` (o mesmo do `doctor`: CLI, versão, `eas whoami`), `readEasConfig` (`deploy/eas.ts`, zod: perfis de build com `channel`/`distribution`, herdados por `extends`; perfis de submit), `expo-updates`, git (`isGitRepo` + `getChangedPaths`: mudança pendente é aviso, não bloqueio). Web: script `build`, `vercel whoami`, `.vercel/project.json` ou `vercel.json`, script `deploy`.
 3. CLI que o projeto precisa e não está instalado (`eas-cli`; `vercel` se o projeto já usa a Vercel) → confirm → `npm install -g` com a saída na tela → confere de novo.
@@ -303,6 +303,10 @@ Partes 1 e 2 de 3 (preparação e Expo; web na parte 3). A preparação é sem I
    - **Build** (`deploy/build.ts`): plataforma → perfil (os de loja antes dos `distribution: internal`) → comando → confirm → `eas build` → `noteDeploy` → "E agora?": baixar o arquivo (`finishedBuildArtifacts(plataforma, perfil)` → `downloadFile` de `@utils/download` para `downloadsDir()`, nome `<projeto>-<perfil>-<versão>.<ext>`, via `.part`; já baixado = não baixa de novo) ou `runEasSubmit` (só com perfil de submit).
    - **Baixar arquivo** (`runEasDownload`): plataforma → `finishedBuildArtifacts(plataforma, undefined, 8)` (`eas build:list`; `expirationDate` passada = arquivo expirado) → escolhe → baixa.
    - **Submit** (a ação só existe com `submit` no `eas.json`): plataforma → perfil de submit (o de mesmo nome do build, o único ou escolhido) → `eas submit --platform … --latest` → confirm → `noteDeploy`.
+6. Web (`deploy/web.ts`): `select` entre as ações prontas.
+   - **Build** (`runWebBuild`): `npm run build` com `inherit` → falhou = sugere `kvasir fix`.
+   - **Vercel** (`runVercelDeploy`): preview ou produção → produção fora de `main`/`master` avisa → oferece `runWebBuild` antes (falhou = para) → `vercel deploy [--prod]` → confirm (+ outra em produção). Com `.vercel/project.json`, roda com `captureStdout` (`@utils/process`: stdout capturado, stdin e stderr no terminal) e o último `https://` da saída é o link; sem link, roda com `inherit` para o CLI perguntar time e nome → `noteDeploy`.
+   - **Script** (`runNpmDeploy`): mostra o `scripts.deploy` → confirm → `npm run deploy` → `noteDeploy`.
 
 ### `kvasir doctor`
 Sem IA (determinístico). Uma checagem por arquivo em `modules/doctor/checks/`, cada uma devolve `{ name, status: ok|warn|fail, detail, fix }`:

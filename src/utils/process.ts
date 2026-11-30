@@ -2,13 +2,16 @@ import { spawn, spawnSync } from 'child_process';
 import type { ChildProcess } from 'child_process';
 import fs from 'fs';
 import path from 'path';
-import type { SpawnSyncReturns } from 'child_process';
+import type { SpawnSyncReturns, StdioOptions } from 'child_process';
 
 const IS_WINDOWS = process.platform === 'win32';
 const NEEDS_QUOTES = /[\s"&|<>^()%!]/;
 
 export interface RunCommandOptions {
   inherit?: boolean;
+  // stdout captured, stdin and stderr on the terminal: the tool's progress and prompts stay visible
+  // and the result it prints (a deploy URL) comes back in `stdout`
+  captureStdout?: boolean;
   timeoutMs?: number;
 }
 
@@ -21,11 +24,12 @@ function quoteWindowsArg(arg: string): string {
 // throws EINVAL. Instead of `shell: true`, call cmd.exe explicitly with quoted args (the same thing
 // Node does internally, but without string-concatenating unescaped args).
 export function runCommand(bin: string, args: string[], options: RunCommandOptions = {}): SpawnSyncReturns<string> {
-  const { inherit = false, timeoutMs } = options;
+  const { inherit = false, captureStdout = false, timeoutMs } = options;
+  const stdio: StdioOptions = captureStdout ? ['inherit', 'pipe', 'inherit'] : inherit ? 'inherit' : 'pipe';
   const common = {
     encoding: 'utf-8' as const,
     cwd: process.cwd(),
-    stdio: inherit ? ('inherit' as const) : ('pipe' as const),
+    stdio,
     timeout: timeoutMs,
   };
 
