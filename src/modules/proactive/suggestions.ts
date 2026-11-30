@@ -107,6 +107,22 @@ export async function offerStaleBranch(): Promise<boolean> {
   });
 }
 
+// After a release of something people install or open: the deploy flow, with its own checks and confirmations.
+export async function offerDeployAfterRelease(version: string): Promise<boolean> {
+  const { isPublishedProject, readDeployPackage } = await import('@modules/deploy/detect');
+  if (!(await isPublishedProject(await readDeployPackage()))) return false;
+
+  return offerSuggestion({
+    id: 'deploy-after-release',
+    question: `Publicar a v${version} agora (kvasir deploy)?`,
+    action: `Abrindo o deploy da v${version}`,
+    run: async () => {
+      const { runDeploy } = await import('@modules/deploy');
+      await runDeploy();
+    },
+  });
+}
+
 // `learn` without anyone remembering to run it: offered once enough verdicts piled up since the last one.
 export async function offerLearn(): Promise<boolean> {
   const fresh = await countNewFeedback(currentProject());
