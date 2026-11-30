@@ -1,6 +1,6 @@
 # Kvasir: roadmap (lista do que falta)
 
-> **Atualizado em 2026-11-23.** Se a conversa com a IA se perder, recomece por aqui: esta é a lista completa do que falta, em ordem.
+> **Atualizado em 2026-11-25.** Se a conversa com a IA se perder, recomece por aqui: esta é a lista completa do que falta, em ordem.
 > Estado atual e problemas conhecidos: `kvasir-current.md` · Ideias completas: `ideas/backlog.md` · Visão: `kvasir-vision.md`
 > Regras: termine um bloco antes do próximo; módulo novo (bloco 4 em diante) só com aprovação do Winicius; testes em projeto da empresa só com IA local (`kvasir models --cloud off`, religar depois).
 
@@ -37,7 +37,30 @@ Detecta o tipo de projeto sozinho, mostra o comando exato e nada sobe sem confir
 - [ ] Parte 3, web: `npm run build`, Vercel (preview ou produção, produção com confirmação a mais), `npm run deploy` para outros provedores
 - [ ] Integrações: o `release` de um projeto Expo oferece o deploy; nota no knowledge por deploy
 
-## 5. Produto e infra
+## 5. AI Router v3: chefe, equipe e juiz (aprovado em 2026-11-25; um PR por parte)
+
+**Objetivo:** você escreve a demanda uma vez; o Kvasir divide, manda cada parte para a IA que faz melhor, valida com a IA mais forte disponível e entrega pronto para você aprovar. Sem copiar e colar, sem API obrigatória.
+
+**Regras que não mudam:**
+- Tudo funciona só com o Ollama (grátis, open source). Gemini CLI, Groq, Claude Code e Gemini API são extras opcionais, detectados com `commandExists`, login ou chave. Se faltar, a cadeia pula com o motivo no log, sem erro.
+- Sem SDK da Anthropic e sem chave de API obrigatória.
+- Tarefas com `CLOUD_MAP = []` (`ask`, `guard`, `architect`, `learn`) nunca saem da máquina, nem para o juiz.
+- Local primeiro é o padrão da tabela; a nuvem só vai na frente se você escrever. Tudo que não é Ollama pede o consentimento de nuvem (`ai.cloud`).
+- Nada roda sem a sua aprovação final.
+
+- [ ] Bug: `localCandidates` escolhe o primeiro modelo instalado que combina com o nome. Com tag (`qwen2.5-coder:14b`) já acha o exato; sem tag (`qwen2.5-coder`), com `:7b` e `:14b` instalados, pega o que o Ollama lista primeiro (o mais recente), não o maior. Preferir o nome exato e, sem tag, a maior versão instalada. Entra junto com a parte 1
+- [ ] Parte 1, fornecedores atrás de uma interface (sem mudar o comportamento): `src/ai/providers/` com `available()`, `ready()` (login ou chave) e `call()` por fornecedor; `ProviderName` ganha `gemini-cli` e `claude-code`; `callCandidate` do router chama o registro em vez de um `if` por fornecedor
+- [ ] Parte 2, `gemini-cli` e `claude-code`: prompt pelo stdin (o `cmd /c` corta a linha em ~8 mil caracteres; pede um helper assíncrono com stdin em `@utils/process`), pasta temporária vazia, sem ferramentas, saída em JSON. Claude Code com `--model` (haiku / sonnet / opus) para escolher o nível. Antes: instalar e conferir as flags nas versões reais (sem isolamento, o fornecedor fica de fora) e a cota do login Google. Exceção a resolver: a pesquisa (`research`) pelo Gemini CLI precisa da busca na web, então lá só a busca fica ligada, nunca ferramenta de arquivo ou shell
+- [ ] Parte 3, tabela `ai.routes` por tarefa, com fallback em cadeia: sem tabela vale o MODEL_MAP + CLOUD_MAP de hoje; substitui o `agents.<nome>.models` (que continua sendo lido). Padrões sugeridos: pesquisa → `gemini-cli`; código difícil → `claude-code` (opus); código comum → `qwen2.5-coder:14b` → `claude-code` (sonnet); texto simples → Ollama; resposta rápida → `groq`. Cota acabou (429 ou aviso do CLI) → pausa aquele fornecedor e cai para o próximo. Tarefa nova `research` (pesquisa). A tabela define a ordem; o desempenho medido só reordena fornecedores vizinhos do mesmo tipo. `kvasir models` mostra a tabela, quem está pronto, e edita
+- [ ] Parte 4, `stats` por fornecedor e por modelo exato (Sonnet × Opus, qwen 7b × 14b): aprovação, chamadas, falhas, tempo, tokens, custo e quanto você economizou em relação a usar só o modelo mais caro. Custo honesto: Ollama R$ 0 + tempo; Groq e Gemini R$ 0 dentro da cota; Claude Code o "equivalente em US$" quando o CLI informar. A economia usa uma tabela de preço por token editável no `config.json` (preço muda; não fica preso no código)
+- [ ] Parte 5, chefe + equipe + juiz:
+  1. Chefe: tarefa nova `plan` recebe uma demanda livre e divide em subtarefas tipadas (as `AiTask` que existem)
+  2. Equipe: cada subtarefa vai pelo `ai.routes`
+  3. Juiz: o validador vira o fornecedor mais forte disponível (Claude Code se instalado e com nuvem permitida, senão o melhor local), configurável em `ai.judge`. Recebe só o resultado + um resumo do pedido, nunca o material bruto (arquivos inteiros, contexto do RAG); em tarefa de código, o trecho que o resultado muda faz parte do resultado
+  4. Reprovou: volta com o motivo do juiz, no máximo 2 tentativas; depois sobe para o próximo da lista
+  5. Pula o juiz quando o modelo já provou que acerta (5+ avaliações, 80%+), como hoje
+
+## 6. Produto e infra
 
 - [ ] `kvasir setup`: instalador que detecta Node, Git e Ollama, baixa os modelos que faltam e cria o `~/.kvasir`
 - [ ] README e guia de instalação para outras pessoas; publicar no npm
@@ -47,16 +70,21 @@ Detecta o tipo de projeto sozinho, mostra o comando exato e nada sobe sem confir
 - [ ] Integrações: task manager da empresa (API própria), GitHub Actions
 - [ ] Open source + B2B (personas por empresa), sync na nuvem pago
 
-## 6. Kvasir Desktop (detalhes em `ideas/backlog.md`, bloco 11)
+## 7. Kvasir Desktop (detalhes em `ideas/backlog.md`, bloco 11)
 
 - Robozinho sempre no topo, arrastável, ativado por clique ou pela voz ("Kvasir")
 - **A posição dele define o que ele olha:** num canto fica quieto; arrastado para cima de uma janela, gruda nela e acompanha só aquela janela; arrastado para o topo da tela, cresce e olha a tela inteira
 - Só depois do CLI estável
+- **Medidor de uso** (depois do AI Router v3): janelinha sempre no topo lendo `metrics/calls.jsonl` e `metrics/board.json`: uso de hoje por modelo, o que está rodando agora, economia, e aviso quando estiver gastando muito Claude ou Gemini. Mostra só o que o Kvasir gastou, não a % do plano (os sites não liberam isso)
 
-## 7. Auto-melhoria e plugins (`ideas/backlog.md`, bloco 12)
+## 8. Auto-melhoria e plugins (`ideas/backlog.md`, bloco 12)
 
 - O Kvasir analisa o próprio uso e propõe patches no próprio código, sempre em branch `chore/self-improve-*`, com build, testes e rollback
 - `kvasir plugin install | create` em `~/.kvasir/plugins/`
+
+## 9. Treino com os seus exemplos (fim do roadmap)
+
+- Fine-tuning de um modelo local com `~/.kvasir/examples/`, só quando houver dado suficiente. Antes disso: modelos maiores + exemplos no prompt (já existe)
 
 ---
 

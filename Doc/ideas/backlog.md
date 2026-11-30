@@ -95,6 +95,7 @@ Gerenciador de tarefas e dashboard para ver o que cada IA faz.
 - Detecta o que a pessoa tem instalado e adapta; se faltar modelo, oferece baixar
 - `kvasir models` já existe (🟡)
 - Claude como chefe via clipboard bridge enquanto não houver API
+- **v3, chefe + equipe + juiz (aprovado em 2026-11-25, roadmap bloco 5):** a demanda é escrita uma vez; a tarefa `plan` divide em subtarefas, cada uma vai pelo `ai.routes` (tabela por tarefa no `config.json`, fallback em cadeia, cota acabou → próximo), e o juiz (`ai.judge`, o mais forte disponível) valida o resultado, com até 2 refações. Fornecedores: Ollama (obrigatório e suficiente), Gemini CLI (login Google), Groq (chave grátis), Claude Code (assinatura, `--model` haiku/sonnet/opus) e Gemini API, todos opcionais. Os CLIs recebem o prompt pelo stdin e rodam isolados. Tarefa nova `research`. Tarefas só-locais continuam só-locais. O `stats` mostra aprovação, custo e economia por fornecedor e modelo exato. Depois: medidor de uso no widget (bloco 11) e fine-tuning com os exemplos (fim)
 
 ## 7. Interpretador de intenção natural
 
