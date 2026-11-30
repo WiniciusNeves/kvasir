@@ -1,6 +1,6 @@
 # Kvasir: roadmap (lista do que falta)
 
-> **Atualizado em 2026-11-25.** Se a conversa com a IA se perder, recomece por aqui: esta é a lista completa do que falta, em ordem.
+> **Atualizado em 2026-11-30.** Se a conversa com a IA se perder, recomece por aqui: esta é a lista completa do que falta, em ordem.
 > Estado atual e problemas conhecidos: `kvasir-current.md` · Ideias completas: `ideas/backlog.md` · Visão: `kvasir-vision.md`
 > Regras: termine um bloco antes do próximo; módulo novo (bloco 4 em diante) só com aprovação do Winicius; testes em projeto da empresa só com IA local (`kvasir models --cloud off`, religar depois).
 
@@ -60,15 +60,13 @@ Detecta o tipo de projeto sozinho, mostra o comando exato e nada sobe sem confir
   4. Reprovou: volta com o motivo do juiz, no máximo 2 tentativas; depois sobe para o próximo da lista
   5. Pula o juiz quando o modelo já provou que acerta (5+ avaliações, 80%+), como hoje
 
-## 6. Produto e infra
+## 6. Produto e infra (para o seu uso)
 
 - [ ] `kvasir setup`: instalador que detecta Node, Git e Ollama, baixa os modelos que faltam e cria o `~/.kvasir`
-- [ ] README e guia de instalação para outras pessoas; publicar no npm
 - [ ] `~/.kvasir` sincronizado entre PCs (Windows ↔ Mac; primeiro por pasta sincronizada)
-- [ ] Servidor pessoal de IA 24h + Tailscale (acesso de qualquer lugar)
-- [ ] Extensão do VS Code
-- [ ] Integrações: task manager da empresa (API própria), GitHub Actions
-- [ ] Open source + B2B (personas por empresa), sync na nuvem pago
+- [ ] Integração com o task manager da empresa (API própria)
+
+O que é para outras pessoas usarem foi para o bloco 10 e só começa quando o projeto estiver consolidado.
 
 ## 7. Kvasir Desktop (detalhes em `ideas/backlog.md`, bloco 11)
 
@@ -85,6 +83,16 @@ Detecta o tipo de projeto sozinho, mostra o comando exato e nada sobe sem confir
 ## 9. Treino com os seus exemplos (fim do roadmap)
 
 - Fine-tuning de um modelo local com `~/.kvasir/examples/`, só quando houver dado suficiente. Antes disso: modelos maiores + exemplos no prompt (já existe)
+
+## 10. Quando o projeto tiver público (decidido em 2026-11-30)
+
+**Gatilho:** o CLI consolidado (blocos 4 e 5 fechados e usado no dia a dia sem surpresa) **e** pelo menos 5 estrelas no GitHub. Antes disso, nada daqui começa.
+
+- [ ] README e guia de instalação para outras pessoas; publicar no npm
+- [ ] Servidor pessoal de IA 24h + Tailscale (acesso de qualquer lugar)
+- [ ] Extensão do VS Code
+- [ ] Integração com o GitHub Actions
+- [ ] Open source + B2B (personas por empresa), sync na nuvem pago
 
 ---
 
