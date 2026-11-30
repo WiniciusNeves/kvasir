@@ -18,6 +18,7 @@ import {
   pushBranchWithTags,
 } from '@utils/git';
 import { noteRelease } from '@modules/knowledge/auto';
+import { offerDeployAfterRelease } from '@modules/proactive/suggestions';
 import { parseCommit, detectBump, bumpVersion, isValidVersion } from './semver';
 import type { Bump, ParsedCommit } from './semver';
 import { buildChangelogSection, prependChangelog } from './changelog';
@@ -123,14 +124,10 @@ async function offerReleaseNotes(version: string, commits: ParsedCommit[]): Prom
   }
 }
 
-async function suggestEasUpdate(version: string, commits: ParsedCommit[]): Promise<void> {
+// An app.config.js/ts is code: the version there is not rewritten by the release.
+async function warnDynamicExpoConfig(version: string): Promise<void> {
   const pkg = await readJson<ExpoPackage>('package.json');
   if (!pkg?.dependencies?.expo) return;
-
-  const highlight = commits.find((commit) => commit.type === 'feat') ?? commits.find((commit) => commit.type === 'fix');
-  console.log('\n📱 Projeto Expo. Quando for publicar (integra com o futuro "kvasir deploy"):');
-  console.log(`   eas update --branch production --message "v${version}${highlight ? `: ${highlight.description}` : ''}"`);
-
   const dynamic = await findDynamicExpoConfig();
   if (dynamic) console.log(`⚠️  ${dynamic} é código: confira se a versão lá também é ${version}.`);
 }
@@ -179,7 +176,7 @@ export async function runRelease(): Promise<void> {
 
   await noteRelease(version, section);
   await offerReleaseNotes(version, commits);
-  await suggestEasUpdate(version, commits);
+  await warnDynamicExpoConfig(version);
 
   const branch = getCurrentBranch();
   if (branch && getUpstream() && (await confirm(`Enviar o commit e a tag para o remoto (git push --follow-tags origin ${branch})?`))) {
@@ -188,4 +185,7 @@ export async function runRelease(): Promise<void> {
   } else {
     console.log(`Quando quiser publicar: git push --follow-tags origin ${branch || '<branch>'}`);
   }
+
+  // after the push: the deploy compares with what is in git, and a build on the EAS servers reads the remote
+  await offerDeployAfterRelease(version);
 }

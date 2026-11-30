@@ -9,7 +9,7 @@ import { printCliError } from '@utils/errors';
 // stops. Whether a suggestion applies is decided by code (facts), never by a model.
 // State: ~/.kvasir/proactive.json.
 
-export type SuggestionId = 'branch-for-task' | 'review-before-commit' | 'doc-new-lib' | 'stale-branch' | 'learn-profile';
+export type SuggestionId = 'branch-for-task' | 'review-before-commit' | 'doc-new-lib' | 'stale-branch' | 'learn-profile' | 'deploy-after-release';
 export type SuggestionMode = 'ask' | 'auto' | 'off';
 
 export const SUGGESTION_LABELS: Record<SuggestionId, string> = {
@@ -18,6 +18,7 @@ export const SUGGESTION_LABELS: Record<SuggestionId, string> = {
   'doc-new-lib': 'Documentar uma lib nova adicionada no package.json',
   'stale-branch': 'Apagar branch local parada há muito tempo',
   'learn-profile': 'Atualizar o seu perfil quando juntar feedback novo (kvasir learn)',
+  'deploy-after-release': 'Publicar a versão nova logo depois do release (kvasir deploy)',
 };
 
 // Actions with side effects in git never become automatic.
@@ -28,6 +29,8 @@ export const AUTO_ALLOWED: Record<SuggestionId, boolean> = {
   'stale-branch': false,
   // automatic only skips the question: the new profile is still shown and saved only on "yes"
   'learn-profile': true,
+  // publishing reaches users: always asked
+  'deploy-after-release': false,
 };
 
 type Answer = 'yes' | 'no';

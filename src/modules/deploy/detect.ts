@@ -1,4 +1,4 @@
-import { readJson } from '@utils/fs';
+import { pathExists, readJson } from '@utils/fs';
 import type { DeployTarget } from '@ktypes/deploy';
 
 export interface DeployPackageJson {
@@ -21,6 +21,14 @@ export function hasDependency(pkg: DeployPackageJson | null, name: string): bool
 
 export function hasScript(pkg: DeployPackageJson | null, name: string): boolean {
   return Boolean(pkg?.scripts?.[name]?.trim());
+}
+
+// Something people install or open: an Expo app, a web framework, a deploy script or a Vercel project.
+// Stricter than detectDeployTarget, where a "build" script alone counts (a library has one too).
+export async function isPublishedProject(pkg: DeployPackageJson | null): Promise<boolean> {
+  if (!pkg) return false;
+  if (hasDependency(pkg, 'expo') || WEB_FRAMEWORKS.some((name) => hasDependency(pkg, name)) || hasScript(pkg, 'deploy')) return true;
+  return (await pathExists('.vercel/project.json')) || (await pathExists('vercel.json'));
 }
 
 // Expo first: an Expo app may also have a web build, but what it ships is the app.
