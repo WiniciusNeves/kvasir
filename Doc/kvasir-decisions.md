@@ -426,3 +426,11 @@ Modelo local copia o que vê, positivo ou negativo. O validador (deepseek-r1 ref
 **Decisão:** (2026-11-25) Treinar um modelo local com `~/.kvasir/examples/` fica para o fim do roadmap (bloco 9), só quando houver dado suficiente.
 
 **Por quê:** Com poucos exemplos, o treino decora em vez de aprender o gosto. Antes disso, modelos maiores (a GPU de 12 GB roda um 14b inteiro) + os exemplos no prompt (já existe e é medido no `stats`) dão o ganho sem o custo de treinar.
+
+---
+
+## O que é para os outros espera o projeto ter público
+
+**Decisão:** (2026-11-30) Publicar no npm, README para outras pessoas, servidor de IA 24h, extensão do VS Code, integração com o GitHub Actions e o B2B saíram do bloco 6 para o bloco 10 do roadmap, que só começa com o CLI consolidado e 5+ estrelas no GitHub. No bloco 6 ficam o `kvasir setup`, o sync do `~/.kvasir` entre PCs e o task manager da empresa, que servem ao uso próprio.
+
+**Por quê:** Esses itens custam manutenção (versões, issues, compatibilidade) e só valem com gente usando. As estrelas são um sinal simples e medível de que alguém além do autor quer o projeto.

@@ -152,6 +152,8 @@ Gerenciador de tarefas e dashboard para ver o que cada IA faz.
 
 ## 13. Infra, multi-PC e produto
 
+> **2026-11-30:** o que é para outras pessoas (npm, servidor 24h, extensão do VS Code, GitHub Actions, B2B) espera o projeto estar consolidado e ter 5+ estrelas no GitHub (roadmap bloco 10). Setup e sync entre PCs continuam no bloco 6, para o uso próprio.
+
 - Repositório GitHub (github.com/WiniciusNeves/kvasir); acessar de qualquer PC (casa, faculdade, trabalho)
 - `kvasir setup` / install script: detecta Node, Git, Ollama; baixa modelos que faltam; cria `~/.kvasir`; opção .exe (pkg/nexe) ou Docker depois
 - `~/.kvasir` sincronizado entre PCs (link simbólico para Drive/OneDrive)
