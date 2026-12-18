@@ -16,7 +16,7 @@ import { findExamples } from '@ai/examples';
 import { readPreferences } from '@ai/profile';
 import { currentProject } from '@utils/project';
 
-export type AiTask = 'commit' | 'branch' | 'fix' | 'review' | 'doc' | 'architect' | 'guard' | 'pr' | 'daily' | 'release' | 'test' | 'intent' | 'ask' | 'docs' | 'learn' | 'deploy';
+export type AiTask = 'commit' | 'branch' | 'fix' | 'review' | 'doc' | 'architect' | 'guard' | 'pr' | 'daily' | 'release' | 'test' | 'intent' | 'ask' | 'docs' | 'deploy';
 
 // Local chain (Ollama), always tried first: runs on the developer's own GPU/CPU, free, private, offline.
 export const MODEL_MAP: Record<AiTask, string[]> = {
@@ -35,9 +35,6 @@ export const MODEL_MAP: Record<AiTask, string[]> = {
   ask: ['qwen2.5-coder', 'llama3.2'],
   // edits must keep the markdown exact: qwen follows the section format better than llama3.2
   docs: ['qwen2.5-coder', 'llama3.2'],
-  // turns verdicts into preferences and compares projects: rare and not urgent, so the reasoning model
-  // first. Measured on the same feedback, qwen2.5-coder looped or kept a refused style ("usa prefixo")
-  learn: ['deepseek-r1', 'qwen2.5-coder', 'llama3.2'],
   // one line from commit subjects, like a commit message
   deploy: ['qwen2.5-coder', 'llama3.2'],
 };
@@ -63,8 +60,6 @@ export const CLOUD_MAP: Record<AiTask, CloudProvider[]> = {
   pr: ['gemini', 'groq'],
   architect: [],
   guard: [],
-  // the developer's profile and verdicts are personal: they never leave the machine
-  learn: [],
 };
 
 // 30s was not enough for a cold model load or deepseek-r1 thinking: the chosen model timed out
@@ -356,7 +351,7 @@ const LOCAL_VALIDATORS = ['deepseek-r1', 'qwen2.5-coder', 'llama3.2'];
 // Answers the developer judges right away, one by one, are already checked: a one-line commit/branch/intent
 // they approve or edit, and review warnings they mark useful or ignored. deepseek-r1 always thinks (~45-70s
 // for one commit line); on reviews its rewrite moved warnings to the wrong lines and once hit the 5 min limit.
-const DEVELOPER_CHECKED_TASKS: AiTask[] = ['commit', 'branch', 'intent', 'review', 'learn', 'deploy'];
+const DEVELOPER_CHECKED_TASKS: AiTask[] = ['commit', 'branch', 'intent', 'review', 'deploy'];
 
 export type ValidationMode = 'auto' | 'always' | 'never';
 

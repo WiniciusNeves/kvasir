@@ -30,7 +30,11 @@ export async function askReason(message = 'Por quê? (opcional, Enter pula)'): P
   return (await inquirerInput({ message })).trim();
 }
 
-export async function checkbox<T extends string>(message: string, choices: SelectChoice<T>[]): Promise<T[]> {
+export interface CheckboxChoice<T extends string> extends SelectChoice<T> {
+  checked?: boolean;
+}
+
+export async function checkbox<T extends string>(message: string, choices: CheckboxChoice<T>[]): Promise<T[]> {
   return inquirerCheckbox<T>({ message, choices });
 }
 
