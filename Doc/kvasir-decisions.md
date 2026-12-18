@@ -371,6 +371,12 @@ Modelo local copia o que vê, positivo ou negativo. O validador (deepseek-r1 ref
 
 ---
 
+## `learn` sem IA
+
+**Decisão:** (2026-12-18) O `kvasir learn` não chama nenhum modelo. As preferências novas são os motivos que você escreveu ao recusar (com as suas palavras) e o que os commits aceitos têm em comum, contado pelo código. Repetições exatas viram uma só e você marca numa lista o que fica. O perfil geral recebe o que 2+ projetos dizem com as mesmas palavras. Substitui o `learn` com IA local abaixo; a tarefa `learn` saiu do router.
+
+**Por quê:** Reescrever "recusou X porque: sem escopo" como uma preferência no positivo é justamente o que os modelos locais erram: deepseek-r1, qwen2.5-coder (7b e 14b) e llama3.2 inverteram a negação ("usa escopo") com vários prompts e formatos de dado (problema conhecido #23). Pedir só quais itens se repetem também falhou: numa lista o qwen juntou escopo com idioma e o llama juntou tudo; de dois em dois, "sim" ou "não", o qwen acertou 26 de 66 pares e o llama 49, errando justamente os repetidos. Os embeddings (`nomic-embed-text`) achavam "em português" mais parecido com "mensagem curta" do que dois jeitos de dizer "sem escopo". O seu motivo escrito já é a preferência; o que faltava era só tirar repetidos, e isso você faz num clique. Funciona igual para quem só tem o Ollama numa máquina comum, sem modelo grande e sem nada pago.
+
 ## `learn` local e oferecido sozinho
 
 **Decisão:** (2026-11-17) O `kvasir learn` usa a IA local (tarefa `learn`, qwen2.5-coder → llama3.2) e nunca a nuvem (`CLOUD_MAP.learn = []`): o feedback e o perfil são pessoais. Ele virou uma sugestão proativa (`learn-profile`) oferecida depois de 15 vereditos novos desde o último `learn`, no fim do `commit` e do `review` e no `start`. Mesmo no modo automático, o perfil só muda com o seu "sim" depois de ver o diff.
