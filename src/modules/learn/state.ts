@@ -59,9 +59,14 @@ export async function readFeedbackEntries(): Promise<FeedbackEntry[]> {
     .sort((a, b) => a.timestamp.localeCompare(b.timestamp));
 }
 
+// When this project last learned ('' when it never did).
+export async function lastLearnedAt(project: string): Promise<string> {
+  const state = await readState();
+  return state.projects?.[project] ?? state.lastRunAt ?? '';
+}
+
 // How many verdicts of this project arrived since its last learn (all of them when it never ran).
 export async function countNewFeedback(project: string): Promise<number> {
-  const state = await readState();
-  const since = state.projects?.[project] ?? state.lastRunAt ?? '';
+  const since = await lastLearnedAt(project);
   return (await readFeedbackEntries()).filter((entry) => entry.project === project && entry.timestamp > since).length;
 }
