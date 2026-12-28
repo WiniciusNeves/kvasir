@@ -1,18 +1,17 @@
 import { cloudKeyFor, checkCloudKey, setCloudConsent } from '@ai/router';
-import { CLOUD_KEY_INFO } from '@ai/providers';
+import { CLOUD_KEY_INFO, CLOUD_PROVIDER_NAMES } from '@ai/providers';
 import type { CloudProvider } from '@ai/providers';
 import { confirm, password, select } from '@utils/prompt';
 import { readSavedUserEnv, removeUserEnv, userEnvLocation, writeUserEnv } from '@utils/userEnv';
 import { readUserConfig } from '@utils/userConfig';
 
-const PROVIDERS: CloudProvider[] = ['gemini', 'groq'];
 const LABELS: Record<CloudProvider, string> = { gemini: 'Gemini Flash (Google)', groq: 'Groq' };
 
 function parseProvider(value: string | undefined): CloudProvider | null {
   if (!value) return null;
   const normalized = value.trim().toLowerCase();
-  if (PROVIDERS.includes(normalized as CloudProvider)) return normalized as CloudProvider;
-  throw new Error(`Provedor desconhecido "${value}". Use: ${PROVIDERS.join(' ou ')}.`);
+  if (CLOUD_PROVIDER_NAMES.includes(normalized as CloudProvider)) return normalized as CloudProvider;
+  throw new Error(`Provedor desconhecido "${value}". Use: ${CLOUD_PROVIDER_NAMES.join(' ou ')}.`);
 }
 
 async function chooseProvider(value: string | undefined, message: string): Promise<CloudProvider> {
@@ -20,7 +19,7 @@ async function chooseProvider(value: string | undefined, message: string): Promi
     parseProvider(value) ??
     select<CloudProvider>(
       message,
-      PROVIDERS.map((provider) => ({ name: LABELS[provider], value: provider }))
+      CLOUD_PROVIDER_NAMES.map((provider) => ({ name: LABELS[provider], value: provider }))
     )
   );
 }
@@ -28,7 +27,7 @@ async function chooseProvider(value: string | undefined, message: string): Promi
 // Status only: never prints the key, not even a part of it.
 export async function runKeys(): Promise<void> {
   console.log('🔑 Chaves de IA na nuvem (opcionais: sem elas tudo roda no Ollama local)\n');
-  for (const provider of PROVIDERS) {
+  for (const provider of CLOUD_PROVIDER_NAMES) {
     const { variable } = CLOUD_KEY_INFO[provider];
     const status = cloudKeyFor(provider) ? '✅ configurada' : '— não configurada';
     console.log(`  ${LABELS[provider]} (${variable}): ${status}`);

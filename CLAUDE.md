@@ -30,7 +30,7 @@ Kvasir is a modular CLI productivity ecosystem for developers (Node.js + TypeScr
 | Prompts | @inquirer/prompts (wrapped in `@utils/prompt`) |
 | HTTP | axios |
 | FS | fs-extra (wrapped in `@utils/fs`) |
-| AI (executor) | Ollama at `http://localhost:11434`; optional cloud: Gemini Flash (`ai/gemini.ts`) and Groq (`ai/groq.ts`), opt-in, keys only from `GEMINI_API_KEY` / `GROQ_API_KEY` (saved by `kvasir keys` as user env vars via `@utils/userEnv`) |
+| AI (executor) | Ollama at `http://localhost:11434`; optional cloud: Gemini Flash (`ai/providers/gemini.ts`) and Groq (`ai/providers/groq.ts`), opt-in, keys only from `GEMINI_API_KEY` / `GROQ_API_KEY` (saved by `kvasir keys` as user env vars via `@utils/userEnv`) |
 | AI (optional validator) | Claude via clipboard (`clipboardy`), only with `ai.validator: "claude"` or `promptAI`; **no Anthropic SDK, no API key** |
 | Validation | zod (used for external data: `integrations/planner.ts`) |
 | Build | `tsc` + `tsc-alias` |
@@ -48,7 +48,8 @@ src/
 ├── ai/
 │   ├── router.ts   # askFor / askLocal(task, prompt, { maxTokens?, temperature? }), MODEL_MAP, AiTask
 │   ├── parse.ts    # defensive parsing of model answers
-│   ├── ollama.ts   # askOllama(prompt, { model?, maxTokens?, timeoutMs? }), listInstalledModels()
+│   ├── providers/  # one file per provider behind ModelProvider (available, ready, call) + the registry
+│   ├── ollama.ts   # askOllama(prompt, { model?, maxTokens?, timeoutMs? }), listInstalled(), resolveInstalledModel()
 │   ├── client.ts   # promptAI(prompt, meta?): clipboard bridge to Claude
 │   └── metrics.ts  # recordAiCall, recordOutcome(task, decision), summarizeMetrics
 ├── adapters/       # claude.ts, copilot.ts, cursor.ts (read kvasir.context.md)

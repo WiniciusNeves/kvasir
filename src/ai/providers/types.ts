@@ -21,6 +21,9 @@ export interface ProviderCallOptions {
   model: string;
   maxTokens?: number;
   temperature?: number;
+  // only Ollama has it; the others ignore it
+  repeatPenalty?: number;
+  // the provider's own default when missing
   timeoutMs?: number;
 }
 
@@ -29,6 +32,26 @@ export interface ProviderResult {
   promptTokens?: number;
   outputTokens?: number;
 }
+
+export interface ModelProvider {
+  name: ProviderName;
+  // installed or reachable on this machine
+  available(): Promise<boolean>;
+  // null when it can be called; otherwise what is missing (key, login), in Portuguese
+  ready(): Promise<string | null>;
+  call(prompt: string, options: ProviderCallOptions): Promise<ProviderResult>;
+}
+
+// Cloud API reached with a key from the environment (never from the config file).
+export interface KeyedProvider extends ModelProvider {
+  name: CloudProvider;
+  defaultModel: string;
+  key(): string | null;
+  // asks the API without generating anything: null when the key is accepted
+  checkKey(timeoutMs: number, key?: string | null): Promise<string | null>;
+}
+
+export const CLOUD_TIMEOUT_MS = 60_000;
 
 // Short, key-free description of a failed HTTP call (axios messages can carry the request config).
 export function describeHttpError(error: unknown): string {
