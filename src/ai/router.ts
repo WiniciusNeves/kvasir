@@ -1,6 +1,6 @@
-import { askOllamaDetailed, listInstalledModels } from '@ai/ollama';
-import { askGemini, getGeminiApiKey, checkGeminiKey, DEFAULT_GEMINI_MODEL } from '@ai/gemini';
-import { askGroq, getGroqApiKey, checkGroqKey, DEFAULT_GROQ_MODEL } from '@ai/groq';
+import { listInstalled, resolveInstalledModel } from '@ai/ollama';
+import type { InstalledModel } from '@ai/ollama';
+import { CLOUD_PROVIDERS, CLOUD_PROVIDER_NAMES, PROVIDERS } from '@ai/providers';
 import type { CloudProvider, ProviderName, ProviderResult } from '@ai/providers';
 import { recordAiCall, readMetrics } from '@ai/metrics';
 import { rankCandidates, PERFORMANCE_WINDOW_DAYS } from '@ai/performance';
@@ -62,12 +62,8 @@ export const CLOUD_MAP: Record<AiTask, CloudProvider[]> = {
   guard: [],
 };
 
-// 30s was not enough for a cold model load or deepseek-r1 thinking: the chosen model timed out
-// and a weaker fallback answered silently instead.
-const REQUEST_TIMEOUT_MS = 120_000;
 // the validator redoes the task before comparing (only long tasks get one): a reasoning model needs more
 const VALIDATION_TIMEOUT_MS = 300_000;
-const CLOUD_TIMEOUT_MS = 60_000;
 
 export interface AskForOptions {
   maxTokens?: number;
@@ -91,17 +87,18 @@ export interface Candidate {
 // ---------------------------------------------------------------------------
 
 export function cloudKeyFor(provider: CloudProvider): string | null {
-  return provider === 'gemini' ? getGeminiApiKey() : getGroqApiKey();
+  return CLOUD_PROVIDERS[provider].key();
 }
 
 // Validates a key against the provider without generating anything: null when accepted.
 export async function checkCloudKey(provider: CloudProvider, key: string, timeoutMs = 10_000): Promise<string | null> {
-  return provider === 'gemini' ? checkGeminiKey(timeoutMs, key) : checkGroqKey(timeoutMs, key);
+  return CLOUD_PROVIDERS[provider].checkKey(timeoutMs, key);
 }
 
 export async function cloudModelFor(provider: CloudProvider): Promise<string> {
   const settings = (await readUserConfig()).ai ?? {};
-  return provider === 'gemini' ? settings.geminiModel || DEFAULT_GEMINI_MODEL : settings.groqModel || DEFAULT_GROQ_MODEL;
+  const chosen: Record<CloudProvider, string | undefined> = { gemini: settings.geminiModel, groq: settings.groqModel };
+  return chosen[provider] || CLOUD_PROVIDERS[provider].defaultModel;
 }
 
 export async function setCloudConsent(allowed: boolean): Promise<void> {
@@ -113,7 +110,7 @@ export async function setCloudConsent(allowed: boolean): Promise<void> {
 // Prompts can carry the company's code: nothing goes to the cloud without an explicit yes.
 let consentAskedThisRun = false;
 async function isCloudAllowed(): Promise<boolean> {
-  if (!getGeminiApiKey() && !getGroqApiKey()) return false;
+  if (!CLOUD_PROVIDER_NAMES.some((provider) => cloudKeyFor(provider))) return false;
 
   const consent = (await readUserConfig()).ai?.cloud;
   if (consent !== undefined) return consent;
@@ -140,7 +137,7 @@ async function cloudCandidates(task: AiTask): Promise<Candidate[]> {
 
   const candidates: Candidate[] = [];
   for (const provider of CLOUD_MAP[task]) {
-    if (!cloudKeyFor(provider)) continue;
+    if (!(await PROVIDERS[provider].available()) || (await PROVIDERS[provider].ready()) !== null) continue;
     const model = await cloudModelFor(provider);
     candidates.push({ provider, model, label: `${provider}/${model}` });
   }
@@ -151,24 +148,20 @@ async function cloudCandidates(task: AiTask): Promise<Candidate[]> {
 // Local: MODEL_MAP names resolved against the installed tags
 // ---------------------------------------------------------------------------
 
-function matchesModel(name: string, model: string): boolean {
-  return name === model || name.startsWith(`${model}:`) || model.startsWith(`${name}:`);
-}
-
-// MODEL_MAP uses bare names ("qwen2.5-coder"), which Ollama only resolves to ":latest".
-// A model installed as "qwen2.5-coder:7b" returned 404 and the router fell back silently.
+// MODEL_MAP uses bare names ("qwen2.5-coder"), which Ollama only resolves to ":latest": a model installed
+// as "qwen2.5-coder:7b" returned 404 and the router fell back silently (resolveInstalledModel finds it).
 async function localCandidates(task: AiTask): Promise<{ candidates: Candidate[]; problem: string | null }> {
-  let installed: string[];
+  let installed: InstalledModel[];
   try {
-    installed = await listInstalledModels();
+    installed = await listInstalled();
   } catch {
     return { candidates: [], problem: 'Não foi possível conectar ao Ollama em http://localhost:11434. Verifique se o Ollama está rodando.' };
   }
 
   const chain = (await agentSettings(task)).models ?? MODEL_MAP[task];
   const candidates = chain
-    .map((model) => installed.find((name) => matchesModel(name, model)))
-    .filter((name): name is string => name !== undefined)
+    .map((model) => resolveInstalledModel(installed, model))
+    .filter((name): name is string => name !== null)
     .map((name): Candidate => ({ provider: 'ollama', model: name, label: name }));
 
   return {
@@ -213,13 +206,8 @@ async function resolveCandidates(task: AiTask): Promise<RankedCandidate<Candidat
 // ---------------------------------------------------------------------------
 
 async function callCandidate(candidate: Candidate, prompt: string, options: AskForOptions): Promise<ProviderResult> {
-  if (candidate.provider === 'gemini') {
-    return askGemini(prompt, { model: candidate.model, maxTokens: options.maxTokens, temperature: options.temperature, timeoutMs: options.timeoutMs ?? CLOUD_TIMEOUT_MS });
-  }
-  if (candidate.provider === 'groq') {
-    return askGroq(prompt, { model: candidate.model, maxTokens: options.maxTokens, temperature: options.temperature, timeoutMs: options.timeoutMs ?? CLOUD_TIMEOUT_MS });
-  }
-  return askOllamaDetailed(prompt, { ...options, model: candidate.model, timeoutMs: options.timeoutMs ?? REQUEST_TIMEOUT_MS });
+  const { maxTokens, temperature, repeatPenalty, timeoutMs } = options;
+  return PROVIDERS[candidate.provider].call(prompt, { model: candidate.model, maxTokens, temperature, repeatPenalty, timeoutMs });
 }
 
 // Rate limit (429), bad key, timeout or no network: the next candidate answers, ending in Ollama.
@@ -357,9 +345,9 @@ export type ValidationMode = 'auto' | 'always' | 'never';
 
 async function localValidator(answeredBy: string): Promise<string | null> {
   try {
-    const installed = await listInstalledModels();
+    const installed = await listInstalled();
     for (const model of LOCAL_VALIDATORS) {
-      const name = installed.find((item) => matchesModel(item, model));
+      const name = resolveInstalledModel(installed, model);
       if (name && name !== answeredBy) return name;
     }
   } catch {
@@ -379,7 +367,7 @@ async function validateLocally(task: AiTask, validationPrompt: string, label: st
   console.log(`🔎 ${model} está conferindo a resposta do ${label}...`);
   const startedAt = Date.now();
   try {
-    const answer = await askOllamaDetailed(validationPrompt, { model, temperature: 0.1, timeoutMs: VALIDATION_TIMEOUT_MS });
+    const answer = await PROVIDERS.ollama.call(validationPrompt, { model, temperature: 0.1, timeoutMs: VALIDATION_TIMEOUT_MS });
     await recordAiCall({
       task, provider: 'ollama', model, role: 'validator', ok: true, durationMs: Date.now() - startedAt,
       promptChars: validationPrompt.length, outputChars: answer.text.length, promptTokens: answer.promptTokens, outputTokens: answer.outputTokens,

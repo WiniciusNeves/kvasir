@@ -12,8 +12,13 @@ interface OllamaGenerateResponse {
   eval_count?: number;
 }
 
+export interface InstalledModel {
+  name: string;
+  size: number;
+}
+
 interface OllamaTagsResponse {
-  models: { name: string }[];
+  models: InstalledModel[];
 }
 
 export interface AskOllamaOptions {
@@ -67,7 +72,21 @@ export async function askOllamaDetailed(prompt: string, options: AskOllamaOption
   };
 }
 
-export async function listInstalledModels(): Promise<string[]> {
+export async function listInstalled(): Promise<InstalledModel[]> {
   const response = await axios.get<OllamaTagsResponse>(`${OLLAMA_BASE_URL}/api/tags`);
-  return response.data.models.map((entry) => entry.name);
+  return response.data.models.map(({ name, size }) => ({ name, size }));
+}
+
+export async function listInstalledModels(): Promise<string[]> {
+  return (await listInstalled()).map((model) => model.name);
+}
+
+// The installed tag a wanted name means. With a tag: only that one. Without: ":latest", like Ollama
+// itself, and only when it is missing the largest version. Ollama lists the newest download first, so
+// taking the first match made every task switch to a model just because it had been pulled.
+export function resolveInstalledModel(installed: InstalledModel[], wanted: string): string | null {
+  const exact = installed.find((model) => model.name === wanted || model.name === `${wanted}:latest`);
+  if (exact) return exact.name;
+  const versions = installed.filter((model) => model.name.startsWith(`${wanted}:`));
+  return versions.sort((a, b) => b.size - a.size)[0]?.name ?? null;
 }

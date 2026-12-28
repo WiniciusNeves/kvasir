@@ -1,6 +1,6 @@
 # Kvasir: estado atual
 
-> Atualizado em: 2026-12-18 · versão `0.1.0`
+> Atualizado em: 2026-12-28 · versão `0.1.0`
 > Feito a partir da leitura do código em `src/`. Atualize quando um módulo mudar de status.
 
 ---

@@ -56,7 +56,8 @@ kvasir/
 │   │       knowledge/notes.ts (escrita no vault) + auto.ts (notas automáticas)
 │   ├── ai/
 │   │   ├── router.ts        # askFor / askLocal: modelos instalados, fallback, preferências do profile.md
-│   │   ├── ollama.ts        # askOllama(), listInstalledModels()
+│   │   ├── providers/       # um arquivo por fornecedor (ollama, gemini, groq) + registro; types.ts tem a interface
+│   │   ├── ollama.ts        # askOllama(), listInstalled(), resolveInstalledModel()
 │   │   ├── client.ts        # promptAI(): ponte via clipboard com o Claude
 │   │   ├── metrics.ts       # recordAiCall / recordOutcome / summarizeMetrics
 │   │   └── parse.ts         # parse defensivo das respostas
@@ -88,6 +89,12 @@ Existem **três formas** de chamar IA, todas em `src/ai/`:
 | `askOllama(prompt, opts?)` | `ollama.ts` | Chamada crua ao Ollama (usada pelo router; `num_ctx` 8192, remove `<think>`) |
 | `promptAI(prompt)` | `client.ts` | Só o Claude, via clipboard (usada pelo router com `ai.validator: "claude"`; o `learn` passou para a IA local em 2026-11-17 e deixou de usar IA em 2026-12-18) |
 | `promptAIOrSkip(prompt)` | `client.ts` | Validação do Claude (opcional, `ai.validator: "claude"`) que o usuário pode pular (`null` → o router usa a resposta local) |
+
+### Fornecedores (`ai/providers/`)
+
+Cada fornecedor implementa `ModelProvider`: `available()` (instalado ou acessível), `ready()` (`null` = pronto; senão, o que falta: chave ou login) e `call(prompt, opts)`, com o tempo limite padrão dele. Os de chave (`KeyedProvider`) têm também `key()`, `checkKey()` e `defaultModel`. O router chama `PROVIDERS[nome].call` e não conhece nenhum pelo nome. Fornecedor novo: um arquivo, um nome em `ProviderName` e uma linha em `providers/index.ts`.
+
+Nome de modelo sem tag (`resolveInstalledModel`, usado também por `models` e `doctor`): exato → `:latest` → a maior versão instalada.
 
 ### Candidatos: nuvem (opcional) → Ollama
 `resolveCandidates(task)` monta a ordem: provedores de `CLOUD_MAP[task]` com chave no ambiente e consentimento → modelos de `MODEL_MAP[task]` instalados no Ollama. Ollama fora do ar só é fatal se não houver nuvem.

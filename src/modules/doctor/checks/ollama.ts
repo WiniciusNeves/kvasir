@@ -1,4 +1,5 @@
-import { listInstalledModels } from '@ai/ollama';
+import { listInstalled, resolveInstalledModel } from '@ai/ollama';
+import type { InstalledModel } from '@ai/ollama';
 import { MODEL_MAP } from '@ai/router';
 import { probe, firstVersion } from './shared';
 import type { CheckResult } from '@ktypes/doctor';
@@ -9,16 +10,12 @@ export interface OllamaCheck {
   missing: string[];
 }
 
-function matchesInstalled(model: string, installed: string[]): boolean {
-  return installed.some((name) => name === model || name.startsWith(`${model}:`));
-}
-
 export async function checkOllama(): Promise<OllamaCheck> {
   const cli = probe('ollama', ['--version']);
-  let installed: string[];
+  let installed: InstalledModel[];
 
   try {
-    installed = await listInstalledModels();
+    installed = await listInstalled();
   } catch {
     return {
       results: [
@@ -32,7 +29,7 @@ export async function checkOllama(): Promise<OllamaCheck> {
 
   const results: CheckResult[] = [{ name: 'Ollama', status: 'ok', detail: `rodando${cli.found ? ` (${firstVersion(cli.output) ?? '?'})` : ''}, ${installed.length} modelo(s)` }];
   const usedModels = Array.from(new Set(Object.values(MODEL_MAP).flat()));
-  const missing = usedModels.filter((model) => !matchesInstalled(model, installed));
+  const missing = usedModels.filter((model) => !resolveInstalledModel(installed, model));
 
   for (const model of usedModels) {
     const tasks = Object.entries(MODEL_MAP)

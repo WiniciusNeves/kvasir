@@ -1,11 +1,11 @@
 import axios from 'axios';
-import { describeHttpError } from '@ai/providers';
+import { CLOUD_TIMEOUT_MS, describeHttpError } from './types';
 import { readSavedUserEnv } from '@utils/userEnv';
-import type { ProviderCallOptions, ProviderResult } from '@ai/providers';
+import type { KeyedProvider, ProviderCallOptions, ProviderResult } from './types';
 
 // Gemini Flash (Google AI Studio, free tier). Key from the environment only.
 // "-latest" alias: Google keeps it pointing to the current Flash (fixed names like gemini-2.5-flash got retired).
-export const DEFAULT_GEMINI_MODEL = 'gemini-flash-latest';
+const DEFAULT_MODEL = 'gemini-flash-latest';
 const DEFAULT_BASE_URL = 'https://generativelanguage.googleapis.com';
 // Current Flash models think before answering and the thoughts count against maxOutputTokens: with
 // the small limits the modules use, the answer came back empty (finishReason MAX_TOKENS).
@@ -16,7 +16,7 @@ interface GeminiResponse {
   usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number };
 }
 
-export function getGeminiApiKey(): string | null {
+function getGeminiApiKey(): string | null {
   return process.env.GEMINI_API_KEY || process.env.KVASIR_GEMINI_API_KEY || readSavedUserEnv('GEMINI_API_KEY');
 }
 
@@ -25,7 +25,7 @@ function baseUrl(): string {
   return (process.env.KVASIR_GEMINI_BASE_URL || DEFAULT_BASE_URL).replace(/\/$/, '');
 }
 
-export async function askGemini(prompt: string, options: ProviderCallOptions): Promise<ProviderResult> {
+async function askGemini(prompt: string, options: ProviderCallOptions): Promise<ProviderResult> {
   const key = getGeminiApiKey();
   if (!key) throw new Error('GEMINI_API_KEY não definida');
 
@@ -42,7 +42,7 @@ export async function askGemini(prompt: string, options: ProviderCallOptions): P
           ...(options.maxTokens ? { maxOutputTokens: options.maxTokens + THINKING_HEADROOM_TOKENS } : {}),
         },
       },
-      { headers: { 'x-goog-api-key': key }, timeout: options.timeoutMs }
+      { headers: { 'x-goog-api-key': key }, timeout: options.timeoutMs ?? CLOUD_TIMEOUT_MS }
     );
 
     const text = (response.data.candidates?.[0]?.content?.parts ?? []).map((part) => part.text ?? '').join('').trim();
@@ -58,7 +58,7 @@ export async function askGemini(prompt: string, options: ProviderCallOptions): P
 }
 
 // Cheap key check (lists models, no generation): used by `kvasir doctor` and `kvasir keys set`.
-export async function checkGeminiKey(timeoutMs: number, key: string | null = getGeminiApiKey()): Promise<string | null> {
+async function checkGeminiKey(timeoutMs: number, key: string | null = getGeminiApiKey()): Promise<string | null> {
   if (!key) return 'sem chave';
   try {
     await axios.get(`${baseUrl()}/v1beta/models`, { headers: { 'x-goog-api-key': key }, timeout: timeoutMs });
@@ -67,3 +67,18 @@ export async function checkGeminiKey(timeoutMs: number, key: string | null = get
     return describeHttpError(error);
   }
 }
+
+export const geminiProvider: KeyedProvider = {
+  name: 'gemini',
+  defaultModel: DEFAULT_MODEL,
+  key: getGeminiApiKey,
+  checkKey: checkGeminiKey,
+  // an API: nothing to install
+  async available() {
+    return true;
+  },
+  async ready() {
+    return getGeminiApiKey() ? null : 'sem chave (kvasir keys set gemini)';
+  },
+  call: askGemini,
+};

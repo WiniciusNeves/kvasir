@@ -1,11 +1,11 @@
 import axios from 'axios';
-import { describeHttpError } from '@ai/providers';
+import { CLOUD_TIMEOUT_MS, describeHttpError } from './types';
 import { readSavedUserEnv } from '@utils/userEnv';
-import type { ProviderCallOptions, ProviderResult } from '@ai/providers';
+import type { KeyedProvider, ProviderCallOptions, ProviderResult } from './types';
 
 // Groq (OpenAI-compatible API, free tier, fast). Key from the environment only.
 // Groq rotates its catalog (llama-3.3-70b-versatile was retired in 2026): override with ai.groqModel.
-export const DEFAULT_GROQ_MODEL = 'qwen/qwen3.8-27b';
+const DEFAULT_MODEL = 'qwen/qwen3.8-27b';
 const DEFAULT_BASE_URL = 'https://api.groq.com/openai/v1';
 
 interface GroqResponse {
@@ -13,7 +13,7 @@ interface GroqResponse {
   usage?: { prompt_tokens?: number; completion_tokens?: number };
 }
 
-export function getGroqApiKey(): string | null {
+function getGroqApiKey(): string | null {
   return process.env.GROQ_API_KEY || process.env.KVASIR_GROQ_API_KEY || readSavedUserEnv('GROQ_API_KEY');
 }
 
@@ -22,7 +22,7 @@ function baseUrl(): string {
   return (process.env.KVASIR_GROQ_BASE_URL || DEFAULT_BASE_URL).replace(/\/$/, '');
 }
 
-export async function askGroq(prompt: string, options: ProviderCallOptions): Promise<ProviderResult> {
+async function askGroq(prompt: string, options: ProviderCallOptions): Promise<ProviderResult> {
   const key = getGroqApiKey();
   if (!key) throw new Error('GROQ_API_KEY não definida');
 
@@ -35,7 +35,7 @@ export async function askGroq(prompt: string, options: ProviderCallOptions): Pro
         ...(options.temperature !== undefined ? { temperature: options.temperature } : {}),
         ...(options.maxTokens ? { max_tokens: options.maxTokens } : {}),
       },
-      { headers: { Authorization: `Bearer ${key}` }, timeout: options.timeoutMs }
+      { headers: { Authorization: `Bearer ${key}` }, timeout: options.timeoutMs ?? CLOUD_TIMEOUT_MS }
     );
 
     const text = response.data.choices?.[0]?.message?.content?.trim() ?? '';
@@ -47,7 +47,7 @@ export async function askGroq(prompt: string, options: ProviderCallOptions): Pro
 }
 
 // Cheap key check (lists models, no generation): used by `kvasir doctor`.
-export async function checkGroqKey(timeoutMs: number, key: string | null = getGroqApiKey()): Promise<string | null> {
+async function checkGroqKey(timeoutMs: number, key: string | null = getGroqApiKey()): Promise<string | null> {
   if (!key) return 'sem chave';
   try {
     await axios.get(`${baseUrl()}/models`, { headers: { Authorization: `Bearer ${key}` }, timeout: timeoutMs });
@@ -56,3 +56,18 @@ export async function checkGroqKey(timeoutMs: number, key: string | null = getGr
     return describeHttpError(error);
   }
 }
+
+export const groqProvider: KeyedProvider = {
+  name: 'groq',
+  defaultModel: DEFAULT_MODEL,
+  key: getGroqApiKey,
+  checkKey: checkGroqKey,
+  // an API: nothing to install
+  async available() {
+    return true;
+  },
+  async ready() {
+    return getGroqApiKey() ? null : 'sem chave (kvasir keys set groq)';
+  },
+  call: askGroq,
+};

@@ -16,6 +16,9 @@ updates:
       # the types follow the oldest supported Node ("engines": ">=22.13"), not the newest
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
+      # 9+ needs Node ^22.22.2 || ^24.15.0, above our "engines": raise the minimum Node first
+      - dependency-name: "@inquirer/prompts"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /
